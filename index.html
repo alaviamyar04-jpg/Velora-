@@ -1,0 +1,304 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VELORA | فروشگاه</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10110f;color:#f5f0e5;font-family:Tahoma,Arial}
+header{background:#191a16;padding:20px;text-align:center;border-bottom:1px solid #b59a55}
+h1{color:#d8bd78;letter-spacing:5px;margin:5px}
+nav{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:15px}
+button,.btn{background:#c5a65b;color:#171711;border:0;padding:11px 16px;border-radius:8px;cursor:pointer;font-weight:bold}
+input,textarea{width:100%;padding:12px;margin:7px 0;background:#20211c;color:white;border:1px solid #75643b;border-radius:7px}
+.container{max-width:950px;margin:auto;padding:15px}
+.card{background:#1b1c18;border:1px solid #51472e;border-radius:12px;padding:14px;margin:12px 0}
+.card img,.card video{width:100%;max-height:350px;object-fit:contain;border-radius:8px}
+.gold{color:#d8bd78}
+.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+a{color:#d8bd78}
+footer{text-align:center;padding:25px;color:#b9a875}
+</style>
+</head>
+<body>
+
+<header>
+<h1>VELORA</h1>
+<p class="gold">استایل خاص، انتخاب خاص</p>
+</header>
+
+<nav>
+<button onclick="showShop()">فروشگاه</button>
+<button onclick="showAdmin()">مدیریت</button>
+</nav>
+
+<main class="container">
+
+<section id="shop">
+<h2 class="gold">محصولات VELORA</h2>
+<div id="products" class="grid"></div>
+<div class="card">
+<h3 class="gold">ارتباط با ما</h3>
+<p>ثبت سفارش از طریق واتساپ</p>
+<a id="whatsapp" target="_blank">ثبت سفارش واتساپ</a>
+<p><a id="telegram" target="_blank">پشتیبانی تلگرام</a></p>
+<p><a id="instagram" target="_blank">صفحه اینستاگرام</a></p>
+<p id="supportPhone"></p>
+</div>
+</section>
+
+<section id="admin" class="hidden">
+<h2 class="gold">پنل مدیریت VELORA</h2>
+
+<div class="card">
+<h3>افزودن محصول</h3>
+<input id="pname" placeholder="نام محصول">
+<input id="pprice" placeholder="قیمت به تومان" type="number">
+<textarea id="pdesc" placeholder="توضیحات محصول"></textarea>
+<label>انتخاب عکس یا فیلم:</label>
+<input id="pmedia" type="file" accept="image/*,video/*" multiple>
+<button onclick="addProduct()">ثبت محصول</button>
+</div>
+
+<div class="card">
+<h3>مدیریت محصولات</h3>
+<div id="adminProducts"></div>
+</div>
+
+<div class="card">
+<h3>تنظیمات فروشگاه</h3>
+<label>آیدی تلگرام (بدون @)</label>
+<input id="telegramInput" placeholder="مثلاً velora_support">
+<label>شماره پشتیبانی</label>
+<input id="phoneInput" placeholder="شماره تماس">
+<label>لینک اینستاگرام</label>
+<input id="instagramInput" placeholder="https://instagram.com/...">
+<label>متن معرفی فروشگاه</label>
+<textarea id="welcomeInput" placeholder="متن معرفی"></textarea>
+<button onclick="saveSettings()">ذخیره تنظیمات</button>
+</div>
+
+<div class="card">
+<h3>تغییر یا حذف رمز مدیریت</h3>
+<input id="oldPin" type="password" placeholder="رمز فعلی">
+<input id="newPin" type="password" placeholder="رمز جدید؛ برای حذف رمز خالی بگذار">
+<button onclick="changePin()">ذخیره رمز</button>
+<p class="gold">اگر رمز جدید را خالی بگذاری، رمز مدیریت حذف می‌شود و ورود بدون رمز خواهد بود.</p>
+</div>
+
+<button onclick="showShop()">بازگشت به فروشگاه</button>
+</section>
+
+</main>
+
+<footer>VELORA © تمامی حقوق محفوظ است</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let pin = localStorage.getItem("velora_pin");
+if(pin === null){
+  pin = "2468";
+  localStorage.setItem("velora_pin",pin);
+}
+
+let products = JSON.parse(localStorage.getItem("velora_products") || "[]");
+
+function saveProducts(){
+  localStorage.setItem("velora_products",JSON.stringify(products));
+}
+
+function showShop(){
+  $("shop").classList.remove("hidden");
+  $("admin").classList.add("hidden");
+  renderProducts();
+}
+
+function showAdmin(){
+  if(pin !== ""){
+    let p = prompt("رمز مدیریت را وارد کن:");
+    if(p !== pin){
+      alert("رمز اشتباه است");
+      return;
+    }
+  }
+
+  $("shop").classList.add("hidden");
+  $("admin").classList.remove("hidden");
+  loadSettings();
+  renderAdmin();
+}
+
+function addProduct(){
+  const name = $("pname").value.trim();
+  const price = $("pprice").value.trim();
+  const desc = $("pdesc").value.trim();
+  const files = Array.from($("pmedia").files);
+
+  if(!name || !price){
+    alert("نام و قیمت محصول را وارد کن");
+    return;
+  }
+
+  const mediaPromises = files.map(file => new Promise(resolve=>{
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      type:file.type.startsWith("video") ? "video" : "image",
+      data:reader.result
+    });
+    reader.readAsDataURL(file);
+  }));
+
+  Promise.all(mediaPromises).then(media=>{
+    products.push({
+      id:Date.now(),
+      name,
+      price,
+      desc,
+      media
+    });
+
+    try{
+      saveProducts();
+      $("pname").value="";
+      $("pprice").value="";
+      $("pdesc").value="";
+      $("pmedia").value="";
+      renderAdmin();
+      alert("محصول ثبت شد");
+    }catch(e){
+      products.pop();
+      alert("فضای ذخیره‌سازی مرورگر کافی نیست. فایل‌های کوچک‌تری انتخاب کن.");
+    }
+  });
+}
+
+function deleteProduct(id){
+  if(!confirm("این محصول حذف شود؟")) return;
+  products = products.filter(p=>p.id!==id);
+  saveProducts();
+  renderAdmin();
+}
+
+function renderProducts(){
+  $("products").innerHTML = "";
+
+  products.forEach(p=>{
+    const media = (p.media||[]).map(m=>
+      m.type==="video"
+      ? `<video controls src="${m.data}"></video>`
+      : `<img src="${m.data}" alt="محصول">`
+    ).join("");
+
+    const card = document.createElement("div");
+    card.className="card";
+    card.innerHTML=`
+      ${media}
+      <h3 class="gold">${escapeHTML(p.name)}</h3>
+      <p>${escapeHTML(p.desc||"")}</p>
+      <b>${Number(p.price).toLocaleString("fa-IR")} تومان</b>
+      <p><a target="_blank" href="https://wa.me/989942041431?text=${encodeURIComponent("سلام، برای سفارش "+p.name+" پیام می‌دهم.")}">سفارش در واتساپ</a></p>
+    `;
+    $("products").appendChild(card);
+  });
+}
+
+function renderAdmin(){
+  $("adminProducts").innerHTML="";
+
+  products.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="card";
+    div.innerHTML=`
+      <b>${escapeHTML(p.name)}</b>
+      <p>${Number(p.price).toLocaleString("fa-IR")} تومان</p>
+    `;
+    const btn=document.createElement("button");
+    btn.textContent="حذف محصول";
+    btn.onclick=()=>deleteProduct(p.id);
+    div.appendChild(btn);
+    $("adminProducts").appendChild(div);
+  });
+}
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function saveSettings(){
+  const settings={
+    telegram:$("telegramInput").value.trim(),
+    phone:$("phoneInput").value.trim(),
+    instagram:$("instagramInput").value.trim(),
+    welcome:$("welcomeInput").value.trim()
+  };
+
+  localStorage.setItem("velora_settings",JSON.stringify(settings));
+  applySettings();
+  alert("تنظیمات ذخیره شد");
+}
+
+function loadSettings(){
+  const s=JSON.parse(localStorage.getItem("velora_settings")||"{}");
+  $("telegramInput").value=s.telegram||"";
+  $("phoneInput").value=s.phone||"";
+  $("instagramInput").value=s.instagram||"";
+  $("welcomeInput").value=s.welcome||"";
+}
+
+function applySettings(){
+  const s=JSON.parse(localStorage.getItem("velora_settings")||"{}");
+
+  $("whatsapp").href="https://wa.me/989942041431";
+  $("telegram").href=s.telegram
+    ? "https://t.me/"+encodeURIComponent(s.telegram)
+    : "#";
+  $("instagram").href=s.instagram||"#";
+  $("supportPhone").textContent=s.phone
+    ? "شماره پشتیبانی: "+s.phone
+    : "";
+}
+
+function changePin(){
+  if($("oldPin").value !== pin){
+    alert("رمز فعلی اشتباه است");
+    return;
+  }
+
+  const newPassword=$("newPin").value;
+
+  if(newPassword===""){
+    if(!confirm("با حذف رمز، همه می‌توانند وارد مدیریت شوند. ادامه می‌دهی؟")){
+      return;
+    }
+    pin="";
+    localStorage.setItem("velora_pin","");
+    $("oldPin").value="";
+    $("newPin").value="";
+    alert("رمز مدیریت حذف شد");
+    return;
+  }
+
+  if(newPassword.length<4){
+    alert("رمز باید حداقل ۴ کاراکتر باشد");
+    return;
+  }
+
+  pin=newPassword;
+  localStorage.setItem("velora_pin",pin);
+  $("oldPin").value="";
+  $("newPin").value="";
+  alert("رمز مدیریت تغییر کرد");
+}
+
+applySettings();
+renderProducts();
+</script>
+
+</body>
+</html>
